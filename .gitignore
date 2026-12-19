@@ -8,4 +8,5 @@ coverage/
 !.env.example
 native-juce/build/
 native-juce/webui.zip
-
+.aistudio/
+public/assets/aistudio/

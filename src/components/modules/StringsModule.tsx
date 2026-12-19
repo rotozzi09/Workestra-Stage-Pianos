@@ -103,13 +103,13 @@ export const StringsModule: React.FC<StringsModuleProps> = ({
         </div>
 
         {/* Right: OLED + Model/Chorus | Full-width Ensemble/Bow | Full-width Large Crisp Knobs Card */}
-        <div className="flex-1 min-w-0 overflow-hidden flex flex-col justify-between gap-1">
-          <div className="grid grid-cols-[repeat(12,minmax(0,1fr))] gap-1.5 items-stretch min-w-0">
+        <div className="flex-1 min-w-0 overflow-hidden flex flex-col gap-1.5">
+          <div className="flex-[0.95] min-h-[58px] grid grid-cols-[repeat(12,minmax(0,1fr))] gap-1.5 items-stretch min-w-0">
             <button
               type="button"
               onClick={() => onOpenFolderBrowser('strings')}
               title="Abrir pasta de Strings (.sf2, .sf3, .npno, .nsmp, .nsmp3, .nsmp4, .wav)"
-              className="col-span-7 min-w-0 overflow-hidden h-[56px] stage-oled-screen rounded p-1.5 border border-black text-left hover:border-sky-400/50 cursor-pointer group flex flex-col justify-between"
+              className="col-span-7 min-w-0 overflow-hidden h-full stage-oled-screen rounded p-2 border border-black text-left hover:border-sky-400/50 cursor-pointer group flex flex-col justify-between"
             >
               <div className="flex items-center justify-between text-[8px] font-mono text-sky-300 border-b border-sky-300/20 pb-0.5 mb-0.5 w-full">
                 <span>PASTA STRINGS (C)</span>
@@ -126,7 +126,7 @@ export const StringsModule: React.FC<StringsModuleProps> = ({
               </div>
             </button>
 
-            <div className="col-span-5 min-w-0 overflow-hidden h-[56px] border border-white/20 rounded px-1.5 py-0.5 bg-black/15 flex items-center justify-around">
+            <div className="col-span-5 min-w-0 overflow-hidden h-full border border-white/20 rounded px-1.5 py-1 bg-black/15 flex items-center justify-around">
               <RotaryKnob
                 midiId="strings.model"
                 label="MODEL"
@@ -165,7 +165,7 @@ export const StringsModule: React.FC<StringsModuleProps> = ({
             </div>
           </div>
 
-          <div className="w-full min-w-0 rounded bg-[#9aa7b6] text-[#171d26] px-2 py-1 border border-black/40 flex items-center justify-between gap-2">
+          <div className="flex-[1.05] min-h-[62px] w-full min-w-0 rounded bg-[#9aa7b6] text-[#171d26] px-2.5 py-1.5 border border-black/40 flex items-center justify-between gap-2">
             <div className="grid grid-cols-2 gap-x-3.5 gap-y-1">
               {ENSEMBLE_MODES.map((mode) => (
                 <button
@@ -226,7 +226,7 @@ export const StringsModule: React.FC<StringsModuleProps> = ({
             </div>
           </div>
 
-          <div className="w-full rounded bg-[#9aa7b6] text-[#171d26] px-2 py-1 border border-black/40 flex items-center justify-around">
+          <div className="flex-[1.1] min-h-[72px] w-full rounded bg-[#9aa7b6] text-[#171d26] px-2 py-1.5 border border-black/40 flex items-center justify-around">
             <RotaryKnob
               midiId="strings.attack"
               label="ATTACK"

@@ -41,7 +41,7 @@ const ChromaticPadKey: React.FC<{
 
   const isSharp = noteKey.includes('#');
   return (
-    <div className="relative" onContextMenu={midi.handleContextMenu}>
+    <div className="relative h-full min-h-0" onContextMenu={midi.handleContextMenu}>
       <MidiLearnTag mapping={midi.mapping} isArmed={midi.isArmed} isLearnMode={midi.isLearnMode} />
       <button
         type="button"
@@ -50,7 +50,7 @@ const ChromaticPadKey: React.FC<{
           onSelect();
         }}
         title={`Selecionar tom ${noteKey} (aperte PLAY para tocar · botão direito p/ MIDI)`}
-        className={`w-full h-7 rounded-[4px] border flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
+        className={`w-full h-full min-h-[28px] rounded-[4px] border flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
           isSharp
             ? 'bg-gradient-to-b from-[#1e242e] to-[#11151b] text-slate-200 border-black hover:border-slate-500'
             : 'bg-gradient-to-b from-[#343e4c] to-[#232b36] text-white border-black/80 hover:border-slate-400'
@@ -210,12 +210,12 @@ export const ContinuousPadsModule: React.FC<ContinuousPadsModuleProps> = ({
         </div>
 
         {/* Right: OLED + Pad Type Arrows + Compact Knobs & Folder Button + 12 Key Selectors */}
-        <div className="flex-1 min-w-0 overflow-hidden flex flex-col justify-between gap-1">
+        <div className="flex-1 min-w-0 overflow-hidden flex flex-col gap-1.5">
           <button
             type="button"
             onClick={() => onOpenFolderBrowser('pads')}
             title="Abrir pasta de Pads Contínuos (.wav)"
-            className="w-full min-w-0 overflow-hidden h-[42px] stage-oled-screen rounded px-2 py-1 border border-black text-left hover:border-sky-400/50 cursor-pointer group flex flex-col justify-between"
+            className="flex-[0.7] min-h-[44px] w-full min-w-0 overflow-hidden stage-oled-screen rounded px-2 py-1.5 border border-black text-left hover:border-sky-400/50 cursor-pointer group flex flex-col justify-between"
           >
             <div className="flex items-center justify-between text-[8.5px] font-mono text-sky-300 border-b border-sky-300/20 pb-0.5 mb-0.5 w-full">
               <span>PASTA PADS (.WAV)</span>
@@ -231,7 +231,7 @@ export const ContinuousPadsModule: React.FC<ContinuousPadsModuleProps> = ({
             </div>
           </button>
 
-          <div className="flex items-center justify-between gap-1.5 bg-[#12161d] px-2 py-0.5 rounded border border-black/80 min-w-0">
+          <div className="shrink-0 flex items-center justify-between gap-1.5 bg-[#12161d] px-2 py-1 rounded border border-black/80 min-w-0">
             <span className="text-[8.5px] font-mono font-bold text-slate-300 uppercase tracking-wider shrink-0">
               PAD TYPE:
             </span>
@@ -258,7 +258,7 @@ export const ContinuousPadsModule: React.FC<ContinuousPadsModuleProps> = ({
             </div>
           </div>
 
-          <div className="w-full min-w-0 rounded bg-[#9aa7b6] text-[#171d26] px-2 py-1 border border-black/40 flex items-center justify-between gap-2">
+          <div className="flex-[0.95] min-h-[62px] w-full min-w-0 rounded bg-[#9aa7b6] text-[#171d26] px-2.5 py-1.5 border border-black/40 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <RotaryKnob
                 midiId="pad.cutoff"
@@ -309,14 +309,14 @@ export const ContinuousPadsModule: React.FC<ContinuousPadsModuleProps> = ({
             </button>
           </div>
 
-          <div className="bg-[#1b222c] rounded p-1 border border-black/60 flex flex-col gap-1">
-            <div className="flex items-center justify-between gap-1">
+          <div className="flex-[1.5] min-h-[88px] bg-[#1b222c] rounded p-1.5 border border-black/60 flex flex-col gap-1.5">
+            <div className="shrink-0 flex items-center justify-between gap-1">
               <span className="text-[8px] font-bold tracking-wider text-slate-300 uppercase truncate">
                 ESCOLHA O TOM E APERTE PLAY
               </span>
             </div>
 
-            <div className="grid grid-cols-6 gap-1">
+            <div className="flex-1 min-h-0 grid grid-cols-6 grid-rows-2 gap-1.5">
               {KEYS.map((key) => (
                 <ChromaticPadKey
                   key={key}

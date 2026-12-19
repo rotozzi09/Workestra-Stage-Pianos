@@ -382,6 +382,10 @@ export class WorkstationAudioEngine {
   private organLesliePanModGain: GainNode | null = null;
   private synthWhiteNoiseBuffer: AudioBuffer | null = null;
   private synthPinkNoiseBuffer: AudioBuffer | null = null;
+  private pianoKeyNoisePressBuffer: AudioBuffer | null = null;
+  private pianoKeyNoiseReleaseBuffer: AudioBuffer | null = null;
+  private pianoPedalNoiseDownBuffer: AudioBuffer | null = null;
+  private pianoPedalNoiseUpBuffer: AudioBuffer | null = null;
 
   // Offline Master Stereo WAV Recorder (taps masterGain internally via AudioWorklet, zero microphone usage)
   private recorderNode: AudioWorkletNode | ScriptProcessorNode | null = null;
@@ -727,16 +731,38 @@ export class WorkstationAudioEngine {
     }
   }
 
+  private isWebKitAudioHost(): boolean {
+    if (typeof navigator === 'undefined') return false;
+    const ua = navigator.userAgent || '';
+    const isAppleWebKit = /AppleWebKit/i.test(ua) && !/Chrome|Chromium|Edg\//i.test(ua);
+    const hasWebkitAudio =
+      typeof window !== 'undefined' &&
+      !window.AudioContext &&
+      Boolean((window as unknown as { webkitAudioContext?: unknown }).webkitAudioContext);
+    return isAppleWebKit || hasWebkitAudio;
+  }
+
   private resolveLatencyHintValue(
-    latencyHint: AudioMidiSettings['latencyHint'] = 'ultra-low'
+    latencyHint: AudioMidiSettings['latencyHint'] = 'interactive'
   ): AudioContextLatencyCategory | number {
-    if (latencyHint === 'ultra-low') return 0.0028; // ~128 frames @ 48kHz CoreAudio/WASAPI
-    if (latencyHint === 'interactive') return 0.0055; // ~256 frames @ 48kHz
+    if (this.isWebKitAudioHost()) {
+      return latencyHint === 'playback' ? 'playback' : latencyHint === 'balanced' ? 'balanced' : 'interactive';
+    }
+    if (latencyHint === 'ultra-low') return 0.005;
+    if (latencyHint === 'interactive') return 'interactive';
     return latencyHint;
   }
 
+  private attachAudioContextLifecycle(ctx: AudioContext) {
+    ctx.onstatechange = () => {
+      if (this.ctx !== ctx) return;
+      this.audioUnlocked = ctx.state === 'running';
+    };
+    this.audioUnlocked = ctx.state === 'running';
+  }
+
   private createAudioContext(
-    latencyHint: AudioMidiSettings['latencyHint'] = 'ultra-low'
+    latencyHint: AudioMidiSettings['latencyHint'] = 'interactive'
   ): AudioContext {
     const AudioCtx =
       window.AudioContext ||
@@ -744,9 +770,11 @@ export class WorkstationAudioEngine {
     const preferredSink = this.audioSettings?.selectedAudioOutputId || this.currentSinkId;
     const preferredRate = this.audioSettings?.nativeSampleRate || 48000;
     const hintVal = this.resolveLatencyHintValue(latencyHint);
+    const isWebKit = this.isWebKitAudioHost();
     this.activeLatencyConfigSig = `${latencyHint}:${preferredRate}`;
 
     const attachSink = (ctx: AudioContext) => {
+      this.attachAudioContextLifecycle(ctx);
       if (preferredSink && preferredSink !== 'default') {
         const sinkCtx = ctx as AudioContext & { setSinkId?: (id: string) => Promise<void> };
         if (typeof sinkCtx.setSinkId === 'function') {
@@ -756,15 +784,24 @@ export class WorkstationAudioEngine {
       return ctx;
     };
 
+    // On WKWebView/Safari, forcing sampleRate or sub-5ms latencyHint can stall/silence output
+    if (!isWebKit) {
+      try {
+        const ctx = new AudioCtx({
+          latencyHint: hintVal as AudioContextLatencyCategory,
+          sampleRate: preferredRate,
+        });
+        return attachSink(ctx);
+      } catch {
+        // Fallback below without forced sampleRate
+      }
+    }
     try {
-      const ctx = new AudioCtx({
-        latencyHint: hintVal as AudioContextLatencyCategory,
-        sampleRate: preferredRate,
-      });
+      const ctx = new AudioCtx({ latencyHint: hintVal as AudioContextLatencyCategory });
       return attachSink(ctx);
     } catch {
       try {
-        const ctx = new AudioCtx({ latencyHint: hintVal as AudioContextLatencyCategory });
+        const ctx = new AudioCtx({ latencyHint: 'interactive' });
         return attachSink(ctx);
       } catch {
         return attachSink(new AudioCtx());
@@ -815,6 +852,11 @@ export class WorkstationAudioEngine {
     this.organClickBuffer = null;
     this.synthWhiteNoiseBuffer = null;
     this.synthPinkNoiseBuffer = null;
+    this.pianoKeyNoisePressBuffer = null;
+    this.pianoKeyNoiseReleaseBuffer = null;
+    this.pianoPedalNoiseDownBuffer = null;
+    this.pianoPedalNoiseUpBuffer = null;
+    this.audioUnlocked = false;
     this.pianoPulseLfoOscB = null;
     this.synthPulseLfoOsc = null;
     this.synthLfoOsc = null;
@@ -874,19 +916,38 @@ export class WorkstationAudioEngine {
     if (this.isWebEngineDisabled()) return;
     try {
       if (!this.ctx) {
-        this.ctx = this.createAudioContext(this.audioSettings?.latencyHint || 'ultra-low');
+        this.ctx = this.createAudioContext(this.audioSettings?.latencyHint || 'interactive');
         this.buildMasterGraph(this.ctx);
       }
-      if (this.ctx.state !== 'running') {
-        void this.ctx.resume();
+      const ctx = this.ctx;
+      if (ctx.state !== 'running') {
+        void ctx
+          .resume()
+          .then(() => {
+            if (this.ctx === ctx) {
+              this.audioUnlocked = ctx.state === 'running';
+            }
+          })
+          .catch(() => {
+            if (this.ctx === ctx) {
+              this.audioUnlocked = false;
+            }
+          });
       }
-      if (!this.audioUnlocked && this.ctx) {
-        const silent = this.ctx.createBuffer(1, 1, this.ctx.sampleRate || 48000);
-        const src = this.ctx.createBufferSource();
+      if (!this.audioUnlocked) {
+        const silent = ctx.createBuffer(1, 1, ctx.sampleRate || 48000);
+        const src = ctx.createBufferSource();
         src.buffer = silent;
-        src.connect(this.ctx.destination);
+        src.connect(ctx.destination);
+        src.onended = () => {
+          try {
+            src.disconnect();
+          } catch {
+            // ignore
+          }
+        };
         src.start(0);
-        this.audioUnlocked = true;
+        this.audioUnlocked = ctx.state === 'running';
       }
     } catch {
       // Ignore unlock failures outside active gesture
@@ -894,7 +955,7 @@ export class WorkstationAudioEngine {
   }
 
   public async ensureContext(
-    latencyHint: AudioMidiSettings['latencyHint'] = 'ultra-low'
+    latencyHint: AudioMidiSettings['latencyHint'] = 'interactive'
   ): Promise<AudioContext | null> {
     if (this.isWebEngineDisabled()) {
       this.suspendWebEngineIfNeeded();
@@ -904,12 +965,16 @@ export class WorkstationAudioEngine {
       this.ctx = this.createAudioContext(latencyHint);
       this.buildMasterGraph(this.ctx);
     }
-    if (this.ctx.state !== 'running') {
+    const ctx = this.ctx;
+    if (ctx.state !== 'running') {
       try {
-        await this.ctx.resume();
+        await ctx.resume();
       } catch {
         // Will resume cleanly on next user gesture
       }
+      this.audioUnlocked = this.ctx === ctx && (ctx.state as AudioContextState) === 'running';
+    } else {
+      this.audioUnlocked = true;
     }
     return this.ctx;
   }
@@ -1138,6 +1203,9 @@ export class WorkstationAudioEngine {
       const an = ctx.createAnalyser();
       an.fftSize = 64;
 
+      const isSynthBus = key === 'synthA' || key === 'synthB' || key === 'synthC';
+      const isOrganBus = key === 'organA' || key === 'organB';
+
       if (key === 'pianoA') {
         const filterA = ctx.createBiquadFilter();
         filterA.type = 'lowpass';
@@ -1169,12 +1237,7 @@ export class WorkstationAudioEngine {
         pulseGainB.connect(an);
         if (this.pianoDelayNodeB) pulseGainB.connect(this.pianoDelayNodeB);
         if (this.pianoReverbSendB) pulseGainB.connect(this.pianoReverbSendB);
-      } else {
-        g.connect(an);
-      }
-
-      const isSynthBus = key === 'synthA' || key === 'synthB' || key === 'synthC';
-      if (isSynthBus) {
+      } else if (isSynthBus) {
         if (key === 'synthC' && typeof ctx.createStereoPanner === 'function') {
           const panC = ctx.createStereoPanner();
           panC.pan.value = 0;
@@ -1242,6 +1305,12 @@ export class WorkstationAudioEngine {
           an.connect(this.dryGain);
           an.connect(this.reverbSendGain);
         }
+      } else {
+        g.connect(an);
+      }
+
+      if (isSynthBus || isOrganBus || key === 'strings') {
+        // synthA/B/C route solely via synthInputBus; organA/B route solely via organFxInput; strings already routed above.
       } else if (
         (key === 'pianoA' || key === 'pianoB' || key === 'pads') &&
         typeof ctx.createStereoPanner === 'function'
@@ -1290,9 +1359,9 @@ export class WorkstationAudioEngine {
     this.analysers.synthB?.connect(synthIn);
     this.analysers.synthC?.connect(synthIn);
 
-    // Synth Drive WaveShaper + Cascaded Dual Filter (supports LP24, LP12, HP24, BP12)
+    // Synth Drive WaveShaper + Cascaded Dual Filter (oversample switches to 2x only when active)
     const synthDrive = ctx.createWaveShaper();
-    synthDrive.oversample = '2x';
+    synthDrive.oversample = 'none';
     this.synthDriveShaper = synthDrive;
 
     const sFilter1 = ctx.createBiquadFilter();
@@ -1376,7 +1445,7 @@ export class WorkstationAudioEngine {
     this.organFxInput = organFxIn;
 
     const organDrive = ctx.createWaveShaper();
-    organDrive.oversample = '2x';
+    organDrive.oversample = 'none';
     this.organDriveShaper = organDrive;
     this.lastOrganDriveVal = -1;
 
@@ -1464,16 +1533,10 @@ export class WorkstationAudioEngine {
     }
     leslieLfo.start();
 
-    // Reroute organA & organB analysers through the shared Organ FX bus
+    // Route organA & organB analysers through the shared Organ FX bus
     for (const oKey of ['organA', 'organB'] as const) {
       const an = this.analysers[oKey];
       if (an) {
-        try {
-          an.disconnect(this.dryGain);
-          an.disconnect(this.reverbSendGain);
-        } catch {
-          // ignore if not connected
-        }
         an.connect(organFxIn);
       }
     }
@@ -2354,7 +2417,9 @@ export class WorkstationAudioEngine {
       const rounded = Math.round(driveAmt * 25);
       if (rounded !== this.lastOrganDriveVal) {
         this.lastOrganDriveVal = rounded;
-        this.organDriveShaper.curve = driveAmt > 0.03 ? this.buildOrganDriveCurve(driveAmt) : null;
+        const activeDrive = driveAmt > 0.03;
+        this.organDriveShaper.oversample = activeDrive ? '2x' : 'none';
+        this.organDriveShaper.curve = activeDrive ? this.buildOrganDriveCurve(driveAmt) : null;
       }
     }
 
@@ -2504,8 +2569,9 @@ export class WorkstationAudioEngine {
         const rounded = Math.round(driveAmt * 25);
         if (rounded !== this.lastSynthDriveVal) {
           this.lastSynthDriveVal = rounded;
-          this.synthDriveShaper.curve =
-            driveAmt > 0.03 ? this.buildSynthDriveCurve(driveAmt) : null;
+          const activeDrive = driveAmt > 0.03;
+          this.synthDriveShaper.oversample = activeDrive ? '2x' : 'none';
+          this.synthDriveShaper.curve = activeDrive ? this.buildSynthDriveCurve(driveAmt) : null;
         }
       }
 
@@ -2731,13 +2797,9 @@ export class WorkstationAudioEngine {
             if (!src.timbreId || !this.loadedSoundBanks.has(src.timbreId)) continue;
             const ch = this.activeSpessaChannel[src.spessaSlot];
             if (!this.activeVoices.some((v) => v.spessaCh === ch)) continue;
-            const sLevel = src.chState.enabled ? src.chState.level : 0;
-            const baseVol = this.spessaLevelToCc7(sLevel, 0.76);
-            const targetVol = Math.max(0, Math.min(127, Math.round(baseVol * modFactor)));
-            this.sendSpessaCC(ch, 7, targetVol);
             this.sendSpessaCC(ch, 11, Math.round(modFactor * 127));
           }
-        }, 14);
+        }, 30);
       }
     } else {
       if (this.spessaSynthPulseTimer !== null) {
@@ -2747,8 +2809,6 @@ export class WorkstationAudioEngine {
       if (this.spessaSynth && this.synthState) {
         for (const src of spessaSynthLayers) {
           const ch = this.activeSpessaChannel[src.spessaSlot];
-          const sLevel = src.chState.enabled ? src.chState.level : 0;
-          this.sendSpessaCC(ch, 7, this.spessaLevelToCc7(sLevel, 0.76));
           this.sendSpessaCC(ch, 11, 127);
         }
       }
@@ -2839,12 +2899,9 @@ export class WorkstationAudioEngine {
           const rawShape = Math.sin(w) + 0.36 * Math.sin(3 * w) + 0.16 * Math.sin(5 * w);
           const normShape = Math.max(-1, Math.min(1, rawShape * 0.88));
           const modFactor = Math.max(0.02, Math.min(1, b + d * normShape));
-          const baseVol = this.spessaLevelToCc7(this.pianoState.channelB.level, 0.76);
-          const targetVol = Math.max(0, Math.min(127, Math.round(baseVol * modFactor)));
 
-          this.sendSpessaCC(ch, 7, targetVol);
           this.sendSpessaCC(ch, 11, Math.round(modFactor * 127));
-        }, 28);
+        }, 34);
       }
     } else {
       if (this.spessaPulseTimerB !== null) {
@@ -2853,8 +2910,6 @@ export class WorkstationAudioEngine {
       }
       if (this.spessaSynth && this.pianoState && this.loadedSoundBanks.has(this.pianoState.channelB.timbreId)) {
         const ch = this.activeSpessaChannel.pianoB;
-        const baseVol = this.spessaLevelToCc7(this.pianoState.channelB.level, 0.76);
-        this.sendSpessaCC(ch, 7, baseVol);
         this.sendSpessaCC(ch, 11, 127);
       }
     }
@@ -3122,6 +3177,7 @@ export class WorkstationAudioEngine {
     type: AudioMidiSettings['reverbType']
   ) {
     if (!this.reverbNode) return;
+    this.lastReverbSig = `${decay}:${type}`;
     const mult = type === 'CATHEDRAL' ? 1.5 : type === 'HALL' ? 1.2 : type === 'ROOM' ? 0.6 : 1.0;
     const durationSec = decay * mult;
     this.reverbNode.buffer = this.createImpulseResponse(ctx, durationSec, 2.2, type);
@@ -3710,16 +3766,9 @@ export class WorkstationAudioEngine {
       return;
     }
     this.pendingNoteOffs.delete(midi);
-    if (this.ctx) {
-      if (this.ctx.state === 'running') {
-        this.triggerNoteOnWithContext(this.ctx, midi, velocity, midiChannel, midiInputId);
-        return;
-      }
-      if (this.audioUnlocked) {
-        void this.ctx.resume();
-        this.triggerNoteOnWithContext(this.ctx, midi, velocity, midiChannel, midiInputId);
-        return;
-      }
+    if (this.ctx && this.ctx.state === 'running') {
+      this.triggerNoteOnWithContext(this.ctx, midi, velocity, midiChannel, midiInputId);
+      return;
     }
 
     return this.ensureContext(this.audioSettings?.latencyHint || 'interactive').then((ctx) => {
@@ -4114,6 +4163,50 @@ export class WorkstationAudioEngine {
     this.setSustain(!this.sustainDown);
   }
 
+  private getPianoKeyNoiseBuffer(ctx: AudioContext, isRelease: boolean): AudioBuffer {
+    const cached = isRelease ? this.pianoKeyNoiseReleaseBuffer : this.pianoKeyNoisePressBuffer;
+    if (cached && cached.sampleRate === ctx.sampleRate) {
+      return cached;
+    }
+    const dur = isRelease ? 0.042 : 0.055;
+    const len = Math.max(128, Math.floor(ctx.sampleRate * dur));
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const env = Math.exp(-i / (len * (isRelease ? 0.22 : 0.26)));
+      const thump = Math.sin((2 * Math.PI * (isRelease ? 210 : 125) * i) / ctx.sampleRate) * 0.52;
+      data[i] = ((Math.random() * 2 - 1) * 0.42 + thump) * env;
+    }
+    if (isRelease) {
+      this.pianoKeyNoiseReleaseBuffer = buf;
+    } else {
+      this.pianoKeyNoisePressBuffer = buf;
+    }
+    return buf;
+  }
+
+  private getPianoPedalNoiseBuffer(ctx: AudioContext, down: boolean): AudioBuffer {
+    const cached = down ? this.pianoPedalNoiseDownBuffer : this.pianoPedalNoiseUpBuffer;
+    if (cached && cached.sampleRate === ctx.sampleRate) {
+      return cached;
+    }
+    const dur = down ? 0.14 : 0.19;
+    const len = Math.max(256, Math.floor(ctx.sampleRate * dur));
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const env = Math.exp(-i / (len * (down ? 0.24 : 0.34)));
+      const lowThud = down ? Math.sin((2 * Math.PI * 76 * i) / ctx.sampleRate) * 0.55 : 0;
+      data[i] = ((Math.random() * 2 - 1) * 0.45 + lowThud) * env;
+    }
+    if (down) {
+      this.pianoPedalNoiseDownBuffer = buf;
+    } else {
+      this.pianoPedalNoiseUpBuffer = buf;
+    }
+    return buf;
+  }
+
   private triggerPianoKeyNoise(ctx: AudioContext, vel: number, isRelease: boolean) {
     if (!this.pianoState?.on || !this.pianoState?.keyNoise) return;
     if (ctx.state !== 'running') return;
@@ -4126,16 +4219,8 @@ export class WorkstationAudioEngine {
 
     const now = ctx.currentTime;
     const dur = isRelease ? 0.042 : 0.055;
-    const len = Math.max(128, Math.floor(ctx.sampleRate * dur));
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) {
-      const env = Math.exp(-i / (len * (isRelease ? 0.22 : 0.26)));
-      const thump = Math.sin((2 * Math.PI * (isRelease ? 210 : 125) * i) / ctx.sampleRate) * 0.52;
-      data[i] = ((Math.random() * 2 - 1) * 0.42 + thump) * env;
-    }
     const src = ctx.createBufferSource();
-    src.buffer = buf;
+    src.buffer = this.getPianoKeyNoiseBuffer(ctx, isRelease);
 
     const bp = ctx.createBiquadFilter();
     bp.type = 'bandpass';
@@ -4172,16 +4257,8 @@ export class WorkstationAudioEngine {
 
     const now = this.ctx.currentTime;
     const dur = down ? 0.14 : 0.19;
-    const len = Math.max(256, Math.floor(this.ctx.sampleRate * dur));
-    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) {
-      const env = Math.exp(-i / (len * (down ? 0.24 : 0.34)));
-      const lowThud = down ? Math.sin((2 * Math.PI * 76 * i) / this.ctx.sampleRate) * 0.55 : 0;
-      data[i] = ((Math.random() * 2 - 1) * 0.45 + lowThud) * env;
-    }
     const src = this.ctx.createBufferSource();
-    src.buffer = buf;
+    src.buffer = this.getPianoPedalNoiseBuffer(this.ctx, down);
 
     const bp = this.ctx.createBiquadFilter();
     bp.type = 'bandpass';
@@ -4560,7 +4637,10 @@ export class WorkstationAudioEngine {
     src.start(now);
 
     let voiceEntry: ActiveVoice | null = null;
+    let stopped = false;
     const stop = (immediate = false) => {
+      if (stopped) return;
+      stopped = true;
       const t = ctx.currentTime;
       const rel = immediate ? 0.014 : releaseSec;
       const gainParam = env.gain as AudioParam & { cancelAndHoldAtTime?: (cancelTime: number) => void };
@@ -6329,16 +6409,9 @@ export class WorkstationAudioEngine {
     }
     const needsLoad = Boolean(targetPad?.timbreId && !this.sampleCache.has(targetPad.timbreId));
 
-    if (!needsLoad && this.ctx) {
-      if (this.ctx.state === 'running') {
-        this.triggerDrumPadWithContext(this.ctx, padId, velocity);
-        return;
-      }
-      if (this.audioUnlocked) {
-        void this.ctx.resume();
-        this.triggerDrumPadWithContext(this.ctx, padId, velocity);
-        return;
-      }
+    if (!needsLoad && this.ctx && this.ctx.state === 'running') {
+      this.triggerDrumPadWithContext(this.ctx, padId, velocity);
+      return;
     }
     return this.ensureContext(this.audioSettings?.latencyHint || 'interactive').then(async (ctx) => {
       if (!ctx) return;

@@ -2229,9 +2229,9 @@ function WorkstationShell() {
 
       {/* Main Single-Screen Workstation Rack */}
       <main className="flex-1 min-h-0 lg:overflow-y-auto w-full max-w-[1760px] mx-auto p-1 flex flex-col min-w-0">
-        <div className="flex-1 min-w-0 min-h-0 grid grid-cols-1 lg:grid-rows-[minmax(288px,1.08fr)_minmax(244px,0.92fr)] gap-1">
+        <div className="shrink-0 w-full min-w-0 lg:h-[calc(100dvh-156px)] xl:h-[calc(100dvh-166px)] lg:min-h-[696px] grid grid-cols-1 lg:grid-rows-[repeat(2,minmax(0,1fr))] gap-1">
             {/* Row 1: Organ | Piano & 5-Line OLED Display | Synth */}
-            <div className="min-w-0 min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_minmax(0,1.3fr)] gap-1">
+            <div className="min-w-0 min-h-0 h-full lg:overflow-hidden grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_minmax(0,1.3fr)] gap-1">
               <ModuleZoomSlot
                 moduleId="organ"
                 maximizedModule={maximizedModule}
@@ -2299,7 +2299,7 @@ function WorkstationShell() {
             </div>
 
             {/* Row 2: Strings | Continuous Pads | Drum Pads */}
-            <div className="min-w-0 min-h-0 grid grid-cols-1 lg:grid-cols-[repeat(3,minmax(0,1fr))] gap-1">
+            <div className="min-w-0 min-h-0 h-full lg:overflow-hidden grid grid-cols-1 lg:grid-cols-[repeat(3,minmax(0,1fr))] gap-1">
               <ModuleZoomSlot
                 moduleId="strings"
                 maximizedModule={maximizedModule}

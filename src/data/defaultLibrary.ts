@@ -252,9 +252,9 @@ export const INITIAL_SYNTH_STATE: SynthModuleState = {
     pan: 0,
     auxKb: false,
     timbreId: '',
-    mode: 'SAMPLES',
-    waveform: 'Sample',
-    waveformCategory: 'SMPL',
+    mode: 'ANALOG',
+    waveform: 'Sawtooth',
+    waveformCategory: 'ANALOG',
     octaveShift: 0,
     kbZone: 4,
   },
@@ -287,9 +287,9 @@ export const INITIAL_SYNTH_STATE: SynthModuleState = {
     octaveShift: 0,
     kbZone: 4,
   },
-  mode: 'SAMPLES',
-  waveform: 'Sample',
-  waveformCategory: 'SMPL',
+  mode: 'ANALOG',
+  waveform: 'Sawtooth',
+  waveformCategory: 'ANALOG',
   detune: 0,
   kbHold: false,
   arpRun: false,
@@ -323,7 +323,7 @@ export const INITIAL_SYNTH_STATE: SynthModuleState = {
 };
 
 export const INITIAL_ORGAN_STATE: OrganModuleState = {
-  on: false,
+  on: true,
   fxFocus: false,
   timbreId: 'or-b3',
   channelA: {

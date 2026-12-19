@@ -155,6 +155,10 @@ juce::String WorkestraAudioProcessorEditor::getMimeTypeForPath (const std::strin
         return "font/otf";
     if (ext == ".wav")
         return "audio/wav";
+    if (ext == ".flac")
+        return "audio/flac";
+    if (ext == ".m4a")
+        return "audio/mp4";
     if (ext == ".mp3")
         return "audio/mpeg";
     if (ext == ".ogg")
@@ -197,12 +201,23 @@ WorkestraAudioProcessorEditor::provideResource (const juce::String& url)
     if (! entryStream)
         return std::nullopt;
 
-    juce::MemoryBlock block;
-    entryStream->readIntoMemoryBlock (block);
-
-    std::vector<std::byte> bytes (block.getSize());
-    if (! bytes.empty())
-        std::memcpy (bytes.data(), block.getData(), block.getSize());
+    std::vector<std::byte> bytes;
+    const auto totalLength = entryStream->getTotalLength();
+    if (totalLength > 0)
+    {
+        bytes.resize (static_cast<std::size_t> (totalLength));
+        const auto bytesRead = entryStream->read (bytes.data(), static_cast<int> (totalLength));
+        if (bytesRead >= 0)
+            bytes.resize (static_cast<std::size_t> (bytesRead));
+    }
+    else
+    {
+        juce::MemoryBlock block;
+        entryStream->readIntoMemoryBlock (block);
+        bytes.resize (block.getSize());
+        if (! bytes.empty())
+            std::memcpy (bytes.data(), block.getData(), block.getSize());
+    }
 
     return juce::WebBrowserComponent::Resource {
         std::move (bytes),
