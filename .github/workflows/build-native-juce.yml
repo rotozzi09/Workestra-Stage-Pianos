@@ -1,0 +1,200 @@
+name: Build Native JUCE (macOS Universal + Windows x64)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-macos:
+    name: macOS Universal (Standalone + AU + VST3)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies and build web UI
+        run: npm install --no-audit --no-fund --legacy-peer-deps && npm run build
+
+      - name: Strip unused assets from dist/
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const keep = new Set([
+              "alavanca_organ_branca_8f745a45.png",
+              "alavanca_organ_preta_92e2bdcd.png"
+            ]);
+            const dir = path.join("dist", "assets", "aistudio");
+            if (fs.existsSync(dir)) {
+              for (const entry of fs.readdirSync(dir)) {
+                if (!keep.has(entry)) {
+                  fs.rmSync(path.join(dir, entry), { recursive: true, force: true });
+                }
+              }
+            }
+          '
+          echo "Remaining dist/assets/aistudio files:"
+          ls -lh dist/assets/aistudio/ || true
+          echo "Total dist/ size:"
+          du -sh dist/
+
+      - name: Create native-juce/webui.zip
+        run: |
+          rm -f native-juce/webui.zip
+          (cd dist && zip -r -9 ../native-juce/webui.zip .)
+          ls -lh native-juce/webui.zip
+          unzip -l native-juce/webui.zip | head -n 30
+
+      - name: Configure CMake (Universal arm64;x86_64)
+        run: |
+          cmake -S native-juce -B native-juce/build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+
+      - name: Build Standalone, AU and VST3
+        run: cmake --build native-juce/build --config Release --parallel
+
+      - name: Ad-hoc sign bundles and create DMG
+        run: |
+          ART_DIR="native-juce/build/WorkestraStagePianos_artefacts/Release"
+          STAGE_DIR="${RUNNER_TEMP}/workestra-dmg"
+          rm -rf "$STAGE_DIR"
+          mkdir -p "$STAGE_DIR/VST3" "$STAGE_DIR/AU"
+
+          APP_SRC="$ART_DIR/Standalone/Workestra Stage Pianos.app"
+          VST3_SRC="$ART_DIR/VST3/Workestra Stage Pianos.vst3"
+          AU_SRC="$ART_DIR/AU/Workestra Stage Pianos.component"
+
+          codesign --force --deep --sign - "$APP_SRC"
+          codesign --force --deep --sign - "$VST3_SRC"
+          codesign --force --deep --sign - "$AU_SRC"
+
+          cp -R "$APP_SRC" "$STAGE_DIR/"
+          ln -s /Applications "$STAGE_DIR/Applications"
+          cp -R "$VST3_SRC" "$STAGE_DIR/VST3/"
+          cp -R "$AU_SRC" "$STAGE_DIR/AU/"
+
+          DMG_OUT="Workestra-Stage-Pianos-macOS-Universal.dmg"
+          hdiutil create \
+            -volname "Workestra Stage Pianos" \
+            -srcfolder "$STAGE_DIR" \
+            -ov \
+            -format UDZO \
+            "$DMG_OUT"
+
+          ls -lh "$DMG_OUT"
+          lipo -info "$APP_SRC/Contents/MacOS/Workestra Stage Pianos" || true
+
+      - name: Upload macOS DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Workestra-Stage-Pianos-macOS-Universal
+          path: Workestra-Stage-Pianos-macOS-Universal.dmg
+          if-no-files-found: error
+
+  build-windows:
+    name: Windows x64 (Standalone + VST3)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies and build web UI
+        shell: pwsh
+        run: npm install --no-audit --no-fund --legacy-peer-deps && npm run build
+
+      - name: Strip unused assets from dist/
+        shell: pwsh
+        run: |
+          node -e "const fs=require('fs'),path=require('path');const keep=new Set(['alavanca_organ_branca_8f745a45.png','alavanca_organ_preta_92e2bdcd.png']);const dir=path.join('dist','assets','aistudio');if(fs.existsSync(dir)){for(const e of fs.readdirSync(dir)){if(!keep.has(e))fs.rmSync(path.join(dir,e),{recursive:true,force:true});}}"
+          Get-ChildItem -Path "dist/assets/aistudio" -ErrorAction SilentlyContinue | Format-Table Name, Length
+
+      - name: Create native-juce/webui.zip
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $dist = (Resolve-Path "dist").Path
+          $outZip = Join-Path (Resolve-Path "native-juce").Path "webui.zip"
+          if (Test-Path $outZip) { Remove-Item $outZip -Force }
+          $zip = [System.IO.Compression.ZipFile]::Open($outZip, [System.IO.Compression.ZipArchiveMode]::Create)
+          try {
+            Get-ChildItem -Path $dist -Recurse -File | ForEach-Object {
+              $rel = $_.FullName.Substring($dist.Length).TrimStart('\', '/').Replace('\', '/')
+              [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+                $zip,
+                $_.FullName,
+                $rel,
+                [System.IO.Compression.CompressionLevel]::Optimal
+              ) | Out-Null
+            }
+          } finally {
+            $zip.Dispose()
+          }
+          Get-Item $outZip | Format-Table FullName, Length
+
+      - name: Setup NuGet
+        uses: nuget/setup-nuget@v2
+
+      - name: Install Microsoft.Web.WebView2 NuGet package
+        shell: pwsh
+        run: |
+          $pkgDir = Join-Path $env:RUNNER_TEMP "webview2"
+          New-Item -ItemType Directory -Force -Path $pkgDir | Out-Null
+          nuget install Microsoft.Web.WebView2 -OutputDirectory $pkgDir -ExcludeVersion -NonInteractive
+          $header = Join-Path $pkgDir "Microsoft.Web.WebView2\build\native\include\WebView2.h"
+          if (-not (Test-Path $header)) {
+            throw "WebView2.h not found at $header"
+          }
+          "JUCE_WEBVIEW2_PACKAGE_LOCATION=$pkgDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Configure CMake (Windows x64)
+        shell: pwsh
+        run: |
+          cmake -S native-juce -B native-juce/build -A x64 `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DJUCE_WEBVIEW2_PACKAGE_LOCATION="$env:JUCE_WEBVIEW2_PACKAGE_LOCATION"
+
+      - name: Build Standalone and VST3
+        shell: pwsh
+        run: cmake --build native-juce/build --config Release --parallel
+
+      - name: Stage Windows artifacts
+        shell: pwsh
+        run: |
+          $artDir = "native-juce/build/WorkestraStagePianos_artefacts/Release"
+          $outDir = "dist-windows"
+          if (Test-Path $outDir) { Remove-Item $outDir -Recurse -Force }
+          New-Item -ItemType Directory -Force -Path "$outDir/Standalone", "$outDir/VST3" | Out-Null
+          Copy-Item "$artDir/Standalone/Workestra Stage Pianos.exe" "$outDir/Standalone/" -Force
+          Copy-Item "$artDir/VST3/Workestra Stage Pianos.vst3" "$outDir/VST3/" -Recurse -Force
+          Get-ChildItem -Path $outDir -Recurse | Format-Table FullName, Length
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Workestra-Stage-Pianos-Windows-x64
+          path: dist-windows/
+          if-no-files-found: error

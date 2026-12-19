@@ -1,0 +1,71 @@
+{
+  "name": "workestra-stage-pianos",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Workstation virtual de palco com módulos Piano A/B, Organ Drawbars, Synth, Strings, Pads Contínuos e Drum Pads.",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx server.ts",
+    "start": "node server.ts",
+    "build": "vite build",
+    "preview": "vite preview",
+    "clean": "rm -rf dist server.js",
+    "lint": "tsc --noEmit",
+    "desktop:check": "node desktop-bridge/build-desktop.mjs --check",
+    "desktop:init": "node desktop-bridge/build-desktop.mjs --init-electron --force",
+    "desktop:build": "node desktop-bridge/build-desktop.mjs",
+    "tauri": "npx @tauri-apps/cli@^1",
+    "tauri:dev": "npx @tauri-apps/cli@^1 dev",
+    "tauri:build": "npx @tauri-apps/cli@^1 build"
+  },
+  "build": {
+    "appId": "com.workestra.stagepianos",
+    "productName": "Workestra Stage Pianos",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*"
+    ],
+    "mac": {
+      "category": "public.app-category.music",
+      "target": [
+        "dmg",
+        "zip"
+      ]
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "asar": true
+  },
+  "dependencies": {
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/outfit": "^5.3.1",
+    "@fontsource/plus-jakarta-sans": "^5.3.1",
+    "@tailwindcss/vite": "^4.3.3",
+    "@vitejs/plugin-react": "^6.1.1",
+    "dotenv": "^17.2.3",
+    "express": "^4.21.2",
+    "lucide-react": "^0.546.0",
+    "motion": "^12.23.24",
+    "react": "^19.0.1",
+    "react-dom": "^19.0.1",
+    "spessasynth_lib": "^4.4.10",
+    "vite": "^8.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.14.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "autoprefixer": "^10.4.21",
+    "esbuild": "^0.28.0",
+    "tailwindcss": "^4.3.3",
+    "tsx": "^4.21.0",
+    "typescript": "^7.0.2",
+    "@types/express": "^4.17.21"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Workestra Stage Pianos",
+  "description": "Virtual stage piano and synthesizer workstation with Piano A/B, Organ drawbars, Synth, Strings, Continuous Pads, 16-color Drum Pads, multi-format timbre folders, and Web Audio / Web MIDI engine.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

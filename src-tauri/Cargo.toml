@@ -1,0 +1,29 @@
+[package]
+name = "workestra-stage-pianos"
+version = "1.0.0"
+description = "Workestra Stage Pianos Offline Desktop App"
+authors = ["Workestra"]
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "1.5", features = [] }
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tauri = { version = "1.5", features = ["shell-open", "custom-protocol", "http-request"] }
+pulp = "0.20"
+base64 = "0.22"
+midir = "0.10"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[features]
+default = [ "custom-protocol" ]
+custom-protocol = [ "tauri/custom-protocol" ]
+

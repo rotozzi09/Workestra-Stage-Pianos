@@ -1,0 +1,181 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Outfit", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: #0b0e14;
+    color: #f1f5f9;
+    overflow-x: hidden;
+  }
+}
+
+/* Authentic Nord Stage 4 Powder-Coat Crimson Chassis */
+.stage-red-chassis {
+  background-color: #8c1826;
+  background-image:
+    url('/assets/stage_red_grain.png'),
+    linear-gradient(
+      180deg,
+      #9b242d 0%,
+      #8f1a27 28%,
+      #861622 72%,
+      #72101b 100%
+    );
+  background-repeat: repeat, no-repeat;
+  background-size: 192px 192px, 100% 100%;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 225, 228, 0.16),
+    0 6px 16px rgba(0, 0, 0, 0.45);
+  position: relative;
+}
+
+/* Slate-Grey Faceplate */
+.stage-slate-panel {
+  background: linear-gradient(
+    180deg,
+    #2f3b4d 0%,
+    #252e3c 48%,
+    #1b222d 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 3px 10px rgba(0, 0, 0, 0.4);
+  position: relative;
+  contain: layout style;
+}
+
+.stage-steel-header {
+  background: linear-gradient(180deg, #e2e8ef 0%, #c1c9d3 55%, #9ca6b3 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+/* High-Contrast OLED Screen */
+.stage-oled-screen {
+  background: linear-gradient(180deg, #070b12 0%, #030508 100%);
+  box-shadow:
+    inset 0 1px 4px rgba(0, 0, 0, 0.9),
+    inset 0 0 0 1px rgba(56, 189, 248, 0.2);
+  position: relative;
+  overflow: hidden;
+  contain: layout style;
+}
+
+/* Hardware Tactile Buttons */
+.stage-button-bevel {
+  background: linear-gradient(180deg, #2b313a 0%, #1a1e25 60%, #101317 100%);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.22),
+    inset 0 -1px 1px rgba(0, 0, 0, 0.7),
+    0 2px 4px rgba(0, 0, 0, 0.65);
+}
+
+.stage-button-bevel:active {
+  background: linear-gradient(180deg, #101317 0%, #222730 100%);
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.9),
+    0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.stage-button-gray {
+  background: linear-gradient(180deg, #b0b8c2 0%, #8a939f 50%, #68717d 100%);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.55),
+    inset 0 -1px 1px rgba(0, 0, 0, 0.4),
+    0 2px 4px rgba(0, 0, 0, 0.65);
+}
+
+.stage-button-red {
+  background-color: #8c1826;
+  background-image:
+    url('/assets/stage_red_grain.png'),
+    linear-gradient(180deg, #a82b35 0%, #8c1826 52%, #6d101b 100%);
+  background-repeat: repeat, no-repeat;
+  background-size: 192px 192px, 100% 100%;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 210, 214, 0.34),
+    inset 0 -1px 1px rgba(0, 0, 0, 0.55),
+    0 2px 4px rgba(0, 0, 0, 0.65);
+}
+
+.stage-button-red:active {
+  background-image:
+    url('/assets/stage_red_grain.png'),
+    linear-gradient(180deg, #620d17 0%, #881724 100%);
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.85),
+    0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+/* Custom thin dark scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #0b0e14;
+}
+::-webkit-scrollbar-thumb {
+  background: #283241;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3c495e;
+}
+
+/* Imperative keybed active highlight */
+.stage-key-white[data-active="true"] {
+  transform: translateY(2px);
+  background-image: linear-gradient(to bottom, #e0f2fe, #38bdf8, #0284c7);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.4);
+  opacity: 1;
+}
+
+.stage-key-black[data-active="true"] {
+  transform: translateY(2px);
+  background-image: linear-gradient(to bottom, #38bdf8, #0284c7, #0369a1);
+  opacity: 1;
+}
+
+@keyframes drum-save-blink {
+  0%, 100% {
+    background-color: rgba(239, 68, 68, 0.92);
+    border-color: #fca5a5;
+    color: #ffffff;
+    box-shadow: 0 0 10px rgba(239, 68, 68, 0.85);
+  }
+  50% {
+    background-color: rgba(127, 29, 29, 0.55);
+    border-color: #f87171;
+    color: #fecaca;
+    box-shadow: none;
+  }
+}
+
+.drum-save-blink {
+  animation: drum-save-blink 0.65s ease-in-out infinite;
+}
+
+@keyframes drum-preset-saved-blink {
+  0%, 100% {
+    background-color: #22c55e;
+    border-color: #bbf7d0;
+    color: #052e16;
+    box-shadow: 0 0 12px rgba(34, 197, 94, 0.95);
+  }
+  50% {
+    background-color: #14532d;
+    border-color: #4ade80;
+    color: #dcfce7;
+    box-shadow: 0 0 4px rgba(34, 197, 94, 0.45);
+  }
+}
+
+.drum-preset-saved-blink {
+  animation: drum-preset-saved-blink 0.34s ease-in-out infinite;
+}

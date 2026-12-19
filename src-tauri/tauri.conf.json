@@ -1,0 +1,46 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "package": {
+    "productName": "Workestra Stage Pianos",
+    "version": "1.0.0"
+  },
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build",
+    "devPath": "http://localhost:3000",
+    "distDir": "../dist",
+    "withGlobalTauri": true
+  },
+  "tauri": {
+    "bundle": {
+      "active": true,
+      "category": "Music",
+      "copyright": "© 2026 Workestra",
+      "externalBin": [],
+      "icon": [
+        "icons/32x32.png",
+        "icons/128x128.png",
+        "icons/icon.icns",
+        "icons/icon.ico"
+      ],
+      "resources": [],
+      "targets": "all",
+      "identifier": "com.workestra.stagepianos",
+      "macOS": {
+        "minimumSystemVersion": "11.0"
+      }
+    },
+    "security": {
+      "csp": "default-src 'self' tauri: https://tauri.localhost 'unsafe-inline' 'unsafe-eval' data: blob:; script-src 'self' tauri: https://tauri.localhost 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:; worker-src 'self' tauri: https://tauri.localhost blob: data:; connect-src 'self' tauri: https://tauri.localhost data: blob: ws: wss: https:; style-src 'self' 'unsafe-inline'; font-src 'self' data:;"
+    },
+    "windows": [
+      {
+        "title": "Workestra Stage Pianos",
+        "width": 1480,
+        "height": 920,
+        "resizable": true,
+        "fullscreen": false
+      }
+    ]
+  }
+}
